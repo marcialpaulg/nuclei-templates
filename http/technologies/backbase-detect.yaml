@@ -1,0 +1,63 @@
+id: backbase-detect
+
+info:
+  name: Backbase Engagement Banking Platform - Detect
+  author: marcialpaulg
+  severity: info
+  description: |
+    Detected the Backbase Engagement Banking Platform passively through a two-request chain seeded by a plain GET of the document root, which surfaces the hash-named Angular main bundle. It matched one server-emitted Backbase-specific body signal in that bundle: the Backbase Identity OAuth2 web client id `bb-web-client` or, alternatively, a Backbase-named webpack chunk.
+  reference:
+    - https://www.backbase.com/
+    - https://backbase.io/documentation/
+  metadata:
+    verified: true
+    vendor: backbase
+    product: engagement_banking
+    shodan-query:
+      - http.html:"bb-web-client"
+    fofa-query:
+      - body="bb-web-client"
+  tags: tech,backbase,banking,fintech,detect,discovery
+
+flow: http(1) && http(2)
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}"
+
+    host-redirects: true
+    max-redirects: 2
+
+    matchers:
+      - type: regex
+        part: body
+        regex:
+          - 'src="/?[\w.-]*main\.[a-f0-9]{8,}\.js"'
+        internal: true
+
+    extractors:
+      - type: regex
+        name: mainjs
+        part: body
+        group: 1
+        regex:
+          - 'src="/?([\w.-]*main\.[a-f0-9]{8,}\.js)"'
+        internal: true
+
+  - method: GET
+    path:
+      - "{{BaseURL}}/{{mainjs}}"
+
+    matchers-condition: and
+    matchers:
+      - type: regex
+        part: body
+        condition: or
+        regex:
+          - 'clientId:"bb-web-client"'
+          - 'webpackChunk[A-Za-z0-9_]*backbase'
+
+      - type: status
+        status:
+          - 200
